@@ -18,7 +18,7 @@ TOTAL_CAPITAL = 500000.0
 RISK_PER_TRADE_PCT = 0.01
 MAX_SLOTS = 6
 PROXIMITY_PCT = 0.01        # 1% range alert
-POLL_INTERVAL_SEC = 30      # Check Samco live LTP every 30 seconds
+POLL_INTERVAL_SEC = 60      # Check Samco live LTP every 30 seconds
 WATCHLIST_PATH = "watchlist.csv"
 
 SAMCO_BASE_URL = "https://tradeapi.samco.in"
