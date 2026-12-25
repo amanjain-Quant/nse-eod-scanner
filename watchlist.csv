@@ -1,0 +1,10 @@
+Ticker,Regime,Strategy
+HAL,Trend,T2_EMA20_Pullback
+RKFORGE,Trend,T2_EMA20_Pullback
+CEATLTD,Trend,T1_Donchian_20_10
+ECLERX,Trend,T2_EMA20_Pullback
+POWERGRID,MeanRev,M1_Bollinger_PureFade
+MARICO,MeanRev,M1_Bollinger_PureFade
+PETRONET,MeanRev,M1_Bollinger_PureFade
+KOTAKBANK,MeanRev,M1_Bollinger_PureFade
+INDUSTOWER,MeanRev,M2_RSI2_PureSnapback
