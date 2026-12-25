@@ -1,1 +1,33 @@
-.github/workflows/live_watcher.yml
+name: Samco Live 1% Entry Watcher
+
+on:
+  schedule:
+    # 03:40 UTC = 9:10 AM IST (Monday to Friday)
+    - cron: '40 3 * * 1-5'
+  workflow_dispatch: # Manual "Run workflow" button for instant testing
+
+jobs:
+  run-watcher:
+    runs-on: ubuntu-latest
+    timeout-minutes: 390 # Covers full 9:10 AM to 3:35 PM IST market session
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install requests pandas numpy yfinance
+
+      - name: Run Samco Live Watcher
+        env:
+          SAMCO_API_KEY: ${{ secrets.SAMCO_API_KEY }}
+          SAMCO_API_SECRET: ${{ secrets.SAMCO_API_SECRET }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python samco_live_watcher.py
+
