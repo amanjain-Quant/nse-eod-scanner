@@ -1,6 +1,3 @@
-import os
-import urllib.parse
-import urllib.request
 import warnings
 import numpy as np
 import pandas as pd
@@ -11,27 +8,7 @@ warnings.filterwarnings("ignore")
 
 st.set_page_config(page_title="NSE EOD Scanner", page_icon="📈", layout="wide")
 
-# Read Telegram credentials safely from Streamlit Secrets (or fallback env vars)
-TELEGRAM_BOT_TOKEN = st.secrets.get("TELEGRAM_BOT_TOKEN", os.getenv("TELEGRAM_BOT_TOKEN", ""))
-TELEGRAM_CHAT_ID = st.secrets.get("TELEGRAM_CHAT_ID", os.getenv("TELEGRAM_CHAT_ID", ""))
 WATCHLIST_PATH = "watchlist.csv"
-
-
-def send_telegram_alert(text: str) -> tuple[bool, str]:
-    if not TELEGRAM_BOT_TOKEN or not TELEGRAM_CHAT_ID:
-        return False, "Set TELEGRAM_BOT_TOKEN & TELEGRAM_CHAT_ID in Streamlit Secrets."
-    try:
-        url = f"https://telegram.org{TELEGRAM_BOT_TOKEN.strip()}/sendMessage"
-        data = urllib.parse.urlencode({
-            "chat_id": str(TELEGRAM_CHAT_ID).strip(),
-            "text": text,
-            "parse_mode": "Markdown"
-        }).encode("utf-8")
-        urllib.request.urlopen(urllib.request.Request(url, data=data), timeout=10)
-        return True, "Sent to Telegram!"
-    except Exception as e:
-        return False, f"Telegram error: {e}"
-
 
 def fetch_ticker_history(ticker: str) -> pd.DataFrame:
     df = yf.download(f"{ticker}.NS", period="1y", progress=False, auto_adjust=False)
@@ -46,7 +23,6 @@ def fetch_ticker_history(ticker: str) -> pd.DataFrame:
     else:
         df["Adj Close"] = df["Adj Close"].fillna(df["Close"])
     return df.dropna(subset=["Date", "Close"]).sort_values("Date").reset_index(drop=True)
-
 
 def generate_signal(row, df: pd.DataFrame, total_capital: float, risk_pct: float, max_slots: int) -> dict:
     ticker, strat, sleeve = row["Ticker"], row["Strategy"], row["Regime"]
@@ -105,34 +81,12 @@ def generate_signal(row, df: pd.DataFrame, total_capital: float, risk_pct: float
         "Capital_INR": round(qty * close_px, 0) if entry else 0
     }
 
-
-def build_telegram_summary(scan_df: pd.DataFrame) -> str:
-    latest_dt = scan_df["Date"].max()
-    buys = scan_df[scan_df["Action"] == "BUY 9:15 AM"]
-    exits = scan_df[scan_df["Action"] == "EXIT IF HOLDING"]
-
-    lines = [f"📊 *NSE EOD ORDER SHEET ({latest_dt})*\n"]
-    if not buys.empty:
-        lines.append("🟢 *NEW BUY SIGNALS (9:15 AM):*")
-        for _, r in buys.iterrows():
-            lines.append(f"• *{r['Ticker']}* ({r['Strategy']}): Buy {r['Qty']} @ ~₹{r['Close']} | SL ₹{r['Stop_Loss']}")
-    else:
-        lines.append("🟢 *NEW BUY SIGNALS:* None today")
-
-    if not exits.empty:
-        lines.append("\n🔴 *EXIT IF HOLDING:*")
-        for _, r in exits.iterrows():
-            lines.append(f"• *{r['Ticker']}* @ ₹{r['Close']} ({r['Exit_Trigger']})")
-    return "\n".join(lines)
-
-
 st.title("📈 NSE Mobile EOD Scanner")
 
 with st.expander("⚙️ Capital & Risk Settings", expanded=False):
     total_capital = st.number_input("Total Capital (₹)", min_value=50000, value=500000, step=50000)
     risk_pct = st.slider("Risk per Trade (%)", 0.25, 3.0, 1.0, 0.25) / 100.0
     max_slots = st.number_input("Max Slots", min_value=1, max_value=20, value=6, step=1)
-    auto_tg = st.checkbox("Auto-send Telegram on Scan", value=True)
 
 if "wl_df" not in st.session_state:
     st.session_state["wl_df"] = pd.read_csv(WATCHLIST_PATH)
@@ -144,11 +98,7 @@ if run_btn or "scan_df" not in st.session_state:
         wl = st.session_state["wl_df"]
         results = [generate_signal(row, fetch_ticker_history(row["Ticker"]), total_capital, risk_pct, max_slots)
                    for _, row in wl.iterrows()]
-        scan_df = pd.DataFrame(results)
-        st.session_state["scan_df"] = scan_df
-        if run_btn and auto_tg:
-            ok, msg = send_telegram_alert(build_telegram_summary(scan_df))
-            st.toast(msg, icon="✅" if ok else "⚠️")
+        st.session_state["scan_df"] = pd.DataFrame(results)
 
 scan_df = st.session_state["scan_df"]
 buys_df = scan_df[scan_df["Action"] == "BUY 9:15 AM"]
@@ -173,10 +123,6 @@ st.dataframe(
     use_container_width=True,
     hide_index=True
 )
-
-if st.button("📲 Send to Telegram Now", use_container_width=True):
-    ok, msg = send_telegram_alert(build_telegram_summary(scan_df))
-    st.success(msg) if ok else st.error(msg)
 
 with st.expander("✏️ Edit Watchlist"):
     edited = st.data_editor(st.session_state["wl_df"], num_rows="dynamic", use_container_width=True)
